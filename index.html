@@ -1,0 +1,65 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#111827"><link rel="manifest" href="manifest.webmanifest">
+<title>Quem será o impostor?</title>
+<style>
+:root{color-scheme:dark;--bg:#0b1020;--panel:#151d32;--line:#293653;--text:#f4f7ff;--muted:#aab6cf;--accent:#8b5cf6;--cyan:#22d3ee}
+*{box-sizing:border-box}body{margin:0;background:radial-gradient(circle at top,#20264a,var(--bg) 55%);font-family:system-ui,Arial;color:var(--text);min-height:100vh}
+main{width:min(680px,100%);margin:auto;padding:24px 16px 48px}.brand{text-align:center;margin:18px 0 26px}.brand .mark{font-size:42px}.brand h1{font-size:clamp(28px,7vw,42px);line-height:1.05;margin:8px 0}.brand p{color:var(--muted);margin:8px 0}
+.panel{background:#151d32ed;border:1px solid var(--line);border-radius:22px;padding:20px;margin:14px 0;box-shadow:0 18px 45px #0005}
+h2{font-size:20px;margin:0 0 14px}label{display:block;color:var(--muted);font-size:14px;margin:12px 0 6px}
+input,select,button{font:inherit}input,select{width:100%;background:#0c1427;border:1px solid var(--line);border-radius:12px;padding:13px;color:var(--text)}
+button{border:0;border-radius:13px;padding:13px 16px;font-weight:750;cursor:pointer;color:white;background:linear-gradient(120deg,var(--accent),#6366f1)}
+button.secondary{background:#25314d;border:1px solid #3a496b}button:disabled{opacity:.45;cursor:not-allowed}
+.actions{display:flex;gap:10px;flex-wrap:wrap;margin-top:14px}.actions button{flex:1}
+.player-list{display:flex;flex-wrap:wrap;gap:8px;margin-top:14px}.chip{padding:7px 11px;border-radius:999px;background:#202b46;border:1px solid #344362;color:#dce6ff;font-size:14px}
+.hint{color:var(--muted);font-size:13px;line-height:1.5}.hidden{display:none!important}.count{font-variant-numeric:tabular-nums;color:var(--cyan)}
+.secret{min-height:190px;display:grid;place-items:center;text-align:center;background:#0c1427;border:1px dashed #526184;border-radius:18px;padding:22px;margin-top:14px}
+.secret strong{font-size:clamp(26px,7vw,38px);display:block;margin:10px 0}.secret .role{color:var(--cyan);font-weight:800;letter-spacing:.08em;text-transform:uppercase}
+.step{text-align:center;color:var(--muted);font-size:14px}.notice{padding:12px;border-radius:12px;background:#332b19;color:#ffe5a3;font-size:13px;margin-top:12px}
+footer{text-align:center;color:#75829e;font-size:12px;margin-top:26px}
+</style></head>
+<body><main>
+<header class="brand"><div class="mark">🕵️</div><h1>Quem será<br>o impostor?</h1><p>Descubra quem está blefando.</p></header>
+<section id="setup" class="panel">
+<h2>Montar sala</h2>
+<label for="playerName">Nome do jogador</label><div class="actions" style="margin-top:0"><input id="playerName" placeholder="Ex.: Ana" maxlength="20"><button id="addBtn">Adicionar</button></div>
+<div class="player-list" id="players"></div>
+<p class="hint" id="playerCount">0 jogadores adicionados · mínimo de 10</p>
+<label for="impostors">Quantidade de impostores</label><select id="impostors"><option value="1">1 impostor</option><option value="2">2 impostores</option><option value="3">3 impostores</option><option value="4">4 impostores</option></select>
+<div class="notice">Regra secreta: se o nome for exatamente “Jeferson” (sem diferenciar maiúsculas/minúsculas), ele recebe a palavra dos inocentes mesmo quando for impostor.</div>
+<div class="actions"><button id="startBtn" disabled>Sortear papéis</button><button class="secondary" id="resetBtn">Limpar sala</button></div>
+</section>
+<section id="reveal" class="panel hidden">
+<div class="step" id="turn"></div><h2 id="who" style="text-align:center;margin-top:8px"></h2>
+<div class="secret" id="secret"><div><div class="role">Sua informação secreta</div><p class="hint">Toque no botão abaixo quando estiver sozinho com o celular.</p><strong>••••••</strong></div></div>
+<div class="actions"><button id="showBtn">Revelar minha informação</button><button class="secondary hidden" id="hideBtn">Esconder e passar</button></div>
+<p class="hint" style="text-align:center">Não deixe os próximos jogadores verem sua informação.</p>
+</section>
+<section id="done" class="panel hidden" style="text-align:center">
+<div style="font-size:42px">🎭</div><h2>Todos já viram seus papéis!</h2><p class="hint">Agora conversem, deem pistas e tentem descobrir os impostores.</p>
+<div class="actions"><button id="againBtn">Nova rodada</button><button class="secondary" id="homeBtn">Voltar ao lobby</button></div>
+</section>
+<footer>Jogo local · um celular passado de mão em mão</footer>
+</main>
+<script>
+const $=id=>document.getElementById(id);
+let players=[],assignments=[],turnIndex=0,shown=false;
+const pairs=[
+["Praia","Areia"],["Pizza","Queijo"],["Hospital","Médico"],["Escola","Professor"],["Aeroporto","Avião"],["Cinema","Filme"],["Floresta","Árvore"],["Biblioteca","Livro"],["Futebol","Gol"],["Chuva","Guarda-chuva"],["Sorvete","Casquinha"],["Fazenda","Trator"],["Computador","Teclado"],["Aniversário","Bolo"],["Navio","Mar"],["Montanha","Escalada"],["Restaurante","Garçom"],["Zoológico","Leão"],["Deserto","Cacto"],["Circo","Palhaço"]
+];
+function renderPlayers(){ $('players').innerHTML='';players.forEach((p,i)=>{let b=document.createElement('span');b.className='chip';b.textContent=p+' ×';b.title='Remover jogador';b.style.cursor='pointer';b.onclick=()=>{players.splice(i,1);renderPlayers()};$('players').append(b)});$('playerCount').textContent=`${players.length} jogador(es) adicionado(s) · mínimo de 10`;$('startBtn').disabled=players.length<10||Number($('impostors').value)>=players.length;}
+function add(){let n=$('playerName').value.trim();if(!n)return;if(players.some(p=>p.toLowerCase()===n.toLowerCase())){alert('Esse nome já foi adicionado.');return}players.push(n);$('playerName').value='';renderPlayers();$('playerName').focus()}
+$('addBtn').onclick=add;$('playerName').addEventListener('keydown',e=>{if(e.key==='Enter')add()});$('impostors').onchange=renderPlayers;
+$('resetBtn').onclick=()=>{players=[];renderPlayers()};
+function shuffle(a){for(let i=a.length-1;i>0;i--){let j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]]}return a}
+function start(){let count=Number($('impostors').value);if(players.length<10||count>=players.length)return;let pair=pairs[Math.floor(Math.random()*pairs.length)];let impostorIds=new Set(shuffle(players.map((_,i)=>i)).slice(0,count));assignments=players.map((name,i)=>{let impostor=impostorIds.has(i);let jeferson=name.trim().toLocaleLowerCase('pt-BR')==='jeferson';return {name,impostor,word:impostor&&!jeferson?pair[1]:pair[0]}});turnIndex=0;$('setup').classList.add('hidden');$('done').classList.add('hidden');$('reveal').classList.remove('hidden');showTurn()}
+function showTurn(){shown=false;$('who').textContent=assignments[turnIndex].name;$('turn').textContent=`Jogador ${turnIndex+1} de ${assignments.length}`;$('secret').innerHTML='<div><div class="role">Informação secreta</div><p class="hint">Revele somente quando estiver com o celular.</p><strong>••••••</strong></div>';$('showBtn').classList.remove('hidden');$('hideBtn').classList.add('hidden')}
+$('showBtn').onclick=()=>{if(shown)return;shown=true;let a=assignments[turnIndex];$('secret').innerHTML=`<div><div class="role">${a.impostor?'Você é impostor':'Você é inocente'}</div><strong>${a.word}</strong><p class="hint">${a.impostor?'Dica relacionada à palavra secreta.':'Memorize sua palavra e não mostre a ninguém.'}</p></div>`;$('showBtn').classList.add('hidden');$('hideBtn').classList.remove('hidden');};
+$('hideBtn').onclick=()=>{turnIndex++;if(turnIndex>=assignments.length){$('reveal').classList.add('hidden');$('done').classList.remove('hidden')}else showTurn()};
+$('againBtn').onclick=()=>{assignments=[];start()};$('homeBtn').onclick=()=>{$('done').classList.add('hidden');$('setup').classList.remove('hidden')};
+$('startBtn').onclick=start;renderPlayers();
+if('serviceWorker' in navigator)window.addEventListener('load',()=>navigator.serviceWorker.register('./sw.js'));
+</script></body></html>
